@@ -56,3 +56,14 @@ Without Daraja credentials, the app uses a demo payment receipt so it can be tes
 ## MySQL
 
 Set `MYSQL_NAME`, `MYSQL_USER`, `MYSQL_PASSWORD`, `MYSQL_HOST`, and `MYSQL_PORT` in `backend/.env`. The Django settings will automatically switch from SQLite to MySQL.
+
+## Staff accounts
+
+Customer signup creates normal customer accounts only. To give an employee kitchen access, create a Django staff account:
+
+```powers
+cd backend
+python manage.py createsuperuser
+```
+
+Sign in with that account through `/login`. Superusers and staff users can open `/kitchen` and update order statuses.
