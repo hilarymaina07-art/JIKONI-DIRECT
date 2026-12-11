@@ -21,7 +21,8 @@ def menu(request):
 @api_view(['GET'])
 @permission_classes([IsAdminUser])
 def orders(request):
-    return Response(OrderSerializer(Order.objects.prefetch_related('items').all(), many=True).data)
+    latest_first = Order.objects.prefetch_related('items').order_by('-created_at', '-id')
+    return Response(OrderSerializer(latest_first, many=True).data)
 
 
 @api_view(['GET'])

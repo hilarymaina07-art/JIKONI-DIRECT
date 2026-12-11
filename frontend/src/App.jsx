@@ -99,6 +99,11 @@ function Storefront() {
     if (!response.ok) throw new Error('Could not place your order')
     const order = await response.json()
     await fetch(`${API}/orders/${order.reference}/pay/`, { method: 'POST' })
+    if ('BroadcastChannel' in window) {
+      const channel = new BroadcastChannel('jikoni-orders')
+      channel.postMessage({ type: 'order-created', reference: order.reference })
+      channel.close()
+    }
     setCart([])
     setCartOpen(false)
     navigate(`/track/${order.reference}`)
@@ -222,8 +227,18 @@ function Kitchen() {
   }, [])
   useEffect(() => {
     if (!staff) return
-    const timer = setInterval(load, 5000)
-    return () => clearInterval(timer)
+    let channel = null
+    if ('BroadcastChannel' in window) {
+      channel = new BroadcastChannel('jikoni-orders')
+      channel.onmessage = event => {
+        if (event.data?.type === 'order-created') load()
+      }
+    }
+    const timer = setInterval(load, 2000)
+    return () => {
+      clearInterval(timer)
+      channel?.close()
+    }
   }, [staff])
   const setStatus = async (reference, status) => {
     await fetch(`${API}/orders/${reference}/status/`, { method: 'PATCH', headers: authHeaders, body: JSON.stringify({ status }) })
