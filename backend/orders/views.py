@@ -2,7 +2,11 @@ import os
 import uuid
 from decimal import Decimal
 from django.db import transaction
-from rest_framework.decorators import api_view
+from django.contrib.auth import authenticate
+from django.contrib.auth.models import User
+from rest_framework.authtoken.models import Token
+from rest_framework.decorators import api_view, permission_classes
+from rest_framework.permissions import IsAdminUser
 from rest_framework.response import Response
 
 from .models import MenuItem, Order, OrderItem
@@ -15,6 +19,7 @@ def menu(request):
 
 
 @api_view(['GET'])
+@permission_classes([IsAdminUser])
 def orders(request):
     return Response(OrderSerializer(Order.objects.prefetch_related('items').all(), many=True).data)
 
@@ -64,6 +69,7 @@ def create_order(request):
 
 
 @api_view(['PATCH'])
+@permission_classes([IsAdminUser])
 def update_status(request, reference):
     try:
         order = Order.objects.get(reference=reference)

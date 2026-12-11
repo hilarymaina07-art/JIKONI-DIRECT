@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BrowserRouter, Link, Route, Routes, useNavigate, useParams } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
 import { Bike, ChefHat, Clock3, MapPin, Minus, Plus, Search, ShoppingBag, Trash2, X } from 'lucide-react'
 import './App.css'
 
@@ -19,6 +19,23 @@ function money(value) {
 }
 
 function Header({ cartCount, onCart }) {
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('jikoni-user') || 'null'))
+  useEffect(() => {
+    const refresh = () => setUser(JSON.parse(localStorage.getItem('jikoni-user') || 'null'))
+    window.addEventListener('storage', refresh)
+    window.addEventListener('jikoni-auth', refresh)
+    return () => {
+      window.removeEventListener('storage', refresh)
+      window.removeEventListener('jikoni-auth', refresh)
+    }
+  }, [])
+  const logout = async () => {
+    const token = localStorage.getItem('jikoni-token')
+    if (token) await fetch(`${API}/auth/logout/`, { method: 'POST', headers: { Authorization: `Token ${token}` } }).catch(() => {})
+    localStorage.removeItem('jikoni-token')
+    localStorage.removeItem('jikoni-user')
+    window.dispatchEvent(new Event('jikoni-auth'))
+  }
   return (
     <header className="topbar">
       <Link className="brand" to="/">
@@ -27,8 +44,10 @@ function Header({ cartCount, onCart }) {
       </Link>
       <nav>
         <Link to="/">Menu</Link>
-        <Link to="/kitchen">Kitchen</Link>
+        {user?.is_staff && <Link to="/kitchen">Kitchen</Link>}
       </nav>
+      {user ? <button className="account-button" onClick={logout} title="Log out">{user.name.split(' ')[0]} · Logout</button>
+        : <Link className="account-button" to="/login">Login</Link>}
       <button className="cart-button" onClick={onCart} aria-label="Open cart">
         <ShoppingBag size={20} /><span>Cart</span>
         {cartCount > 0 && <b>{cartCount}</b>}
@@ -177,13 +196,41 @@ function CartDrawer({ cart, subtotal, changeQty, close, checkout }) {
 }
 
 function Kitchen() {
+  const [checking, setChecking] = useState(true)
+  const [staff, setStaff] = useState(false)
   const [orders, setOrders] = useState([])
-  const load = () => fetch(`${API}/orders/`).then(r => r.json()).then(setOrders).catch(() => {})
-  useEffect(() => { load(); const timer = setInterval(load, 5000); return () => clearInterval(timer) }, [])
+  const token = localStorage.getItem('jikoni-token')
+  const authHeaders = { Authorization: `Token ${token}`, 'Content-Type': 'application/json' }
+  const load = () => fetch(`${API}/orders/`, { headers: authHeaders })
+    .then(r => r.ok ? r.json() : Promise.reject())
+    .then(setOrders)
+    .catch(() => setOrders([]))
+  useEffect(() => {
+    if (!token) { setChecking(false); setStaff(false); return }
+    fetch(`${API}/auth/me/`, { headers: { Authorization: `Token ${token}` } })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(user => {
+        setStaff(Boolean(user.is_staff))
+        if (user.is_staff) {
+          localStorage.setItem('jikoni-user', JSON.stringify(user))
+          window.dispatchEvent(new Event('jikoni-auth'))
+          load()
+        }
+      })
+      .catch(() => setStaff(false))
+      .finally(() => setChecking(false))
+  }, [])
+  useEffect(() => {
+    if (!staff) return
+    const timer = setInterval(load, 5000)
+    return () => clearInterval(timer)
+  }, [staff])
   const setStatus = async (reference, status) => {
-    await fetch(`${API}/orders/${reference}/status/`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status }) })
+    await fetch(`${API}/orders/${reference}/status/`, { method: 'PATCH', headers: authHeaders, body: JSON.stringify({ status }) })
     load()
   }
+  if (checking) return <div className="loading">Checking staff access…</div>
+  if (!staff) return <Navigate to="/login" replace />
   return (
     <>
       <Header cartCount={0} onCart={() => {}} />
@@ -254,6 +301,63 @@ function Tracking() {
   )
 }
 
+function AuthPage() {
+  const [mode, setMode] = useState('login')
+  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const navigate = useNavigate()
+
+  const submit = async event => {
+    event.preventDefault()
+    setError('')
+    setBusy(true)
+    try {
+      const response = await fetch(`${API}/auth/${mode}/`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.detail || 'Could not complete that request.')
+      localStorage.setItem('jikoni-token', data.token)
+      localStorage.setItem('jikoni-user', JSON.stringify(data.user))
+      window.dispatchEvent(new Event('jikoni-auth'))
+      navigate(data.user.is_staff ? '/kitchen' : '/')
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <main className="auth-page">
+      <Link className="brand auth-brand" to="/">
+        <span className="brand-mark"><ChefHat size={21} /></span>
+        <span>JIKONI <b>DIRECT</b></span>
+      </Link>
+      <section className="auth-card">
+        <span className="eyebrow">{mode === 'login' ? 'WELCOME BACK' : 'JOIN JIKONI'}</span>
+        <h1>{mode === 'login' ? 'Sign in' : 'Create account'}</h1>
+        <p>{mode === 'login' ? 'Staff and customers can sign in here.' : 'Create a customer account to keep ordering.'}</p>
+        <form onSubmit={submit}>
+          {mode === 'signup' && (
+            <label>Full name<input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Your name" required /></label>
+          )}
+          <label>Email address<input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} placeholder="you@example.com" required /></label>
+          <label>Password<input type="password" value={form.password} onChange={e => setForm({ ...form, password: e.target.value })} placeholder={mode === 'signup' ? 'At least 8 characters' : 'Your password'} required /></label>
+          {error && <p className="auth-error">{error}</p>}
+          <button className="auth-submit" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
+        </form>
+        <button className="auth-switch" onClick={() => { setMode(mode === 'login' ? 'signup' : 'login'); setError('') }}>
+          {mode === 'login' ? 'New customer? Create an account' : 'Already have an account? Sign in'}
+        </button>
+      </section>
+    </main>
+  )
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -261,6 +365,7 @@ export default function App() {
         <Route path="/" element={<Storefront />} />
         <Route path="/kitchen" element={<Kitchen />} />
         <Route path="/track/:reference" element={<Tracking />} />
+        <Route path="/login" element={<AuthPage />} />
       </Routes>
     </BrowserRouter>
   )
