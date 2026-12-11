@@ -248,7 +248,8 @@ function Kitchen() {
                 {order.status === 'cooking' && <button onClick={() => setStatus(order.reference, 'ready')}>Mark ready</button>}
                 {order.status === 'ready' && <button onClick={() => setStatus(order.reference, 'on_way')}>Send with rider</button>}
                 {order.status === 'on_way' && <button onClick={() => setStatus(order.reference, 'delivered')}>Mark delivered</button>}
-                {['delivered', 'picked_up'].includes(order.status) && <b className="complete">Completed</b>}
+                {order.status === 'delivered' && <button onClick={() => setStatus(order.reference, 'picked_up')}>Mark picked up</button>}
+                {order.status === 'picked_up' && <b className="complete">Completed</b>}
               </div>
             </article>
           ))}
@@ -262,9 +263,13 @@ function Kitchen() {
 function Tracking() {
   const { reference } = useParams()
   const [order, setOrder] = useState(null)
+  const [notFound, setNotFound] = useState(false)
   useEffect(() => {
     if (!reference) return
-    const load = () => fetch(`${API}/orders/${reference}/`).then(r => r.ok ? r.json() : null).then(setOrder).catch(() => {})
+    const load = () => fetch(`${API}/orders/${reference}/`)
+      .then(r => r.ok ? r.json() : Promise.reject(new Error('not-found')))
+      .then(value => { setOrder(value); setNotFound(false) })
+      .catch(() => setNotFound(true))
     load(); const timer = setInterval(load, 4000); return () => clearInterval(timer)
   }, [reference])
   const stages = [
@@ -273,15 +278,29 @@ function Tracking() {
     ['ready', 'Ready for pickup'],
     ['on_way', 'On the way'],
     ['delivered', 'Delivered'],
+    ['picked_up', 'Picked up'],
   ]
+  if (notFound) return (
+    <>
+      <Header cartCount={0} onCart={() => {}} />
+      <main className="tracking-page">
+        <section className="tracking-card tracking-empty">
+          <h1>Order not found</h1>
+          <p>Check the order reference and try again.</p>
+          <Link className="hero-action" to="/">Return to menu</Link>
+        </section>
+      </main>
+    </>
+  )
   if (!order) return <div className="loading">Loading order…</div>
-  const active = Math.max(0, stages.findIndex(s => s[0] === order.status))
+  const foundIndex = stages.findIndex(s => s[0] === order.status)
+  const active = foundIndex >= 0 ? foundIndex : 0
   return (
     <>
       <Header cartCount={0} onCart={() => {}} />
       <main className="tracking-page">
         <section className="tracking-card">
-          <div className="tracking-head"><div><span>Order {order.reference}</span><h1>{order.status === 'delivered' ? 'Enjoy your meal!' : 'We’re preparing your meal'}</h1></div><div className="receipt"><Clock3 size={18} /><span>25–35 min</span></div></div>
+          <div className="tracking-head"><div><span>Order {order.reference}</span><h1>{order.status === 'delivered' || order.status === 'picked_up' ? 'Enjoy your meal!' : 'We’re preparing your meal'}</h1></div><div className="receipt"><Clock3 size={18} /><span>25–35 min</span></div></div>
           <div className="progress">
             {stages.map(([key, label], index) => (
               <div className={index <= active ? 'step active' : 'step'} key={key}><i>{index <= active ? '✓' : index + 1}</i><span>{label}</span></div>
@@ -292,9 +311,6 @@ function Tracking() {
             <div><span>Payment</span><b>{order.payment_status === 'paid' ? 'M-Pesa paid' : 'Pending'}</b></div>
             <div><span>Receipt</span><b>{order.mpesa_receipt || 'Processing'}</b></div>
           </div>
-          {order.status === 'on_way' || order.status === 'delivered'
-            ? <button className="rider-action" onClick={async () => { await fetch(`${API}/orders/${order.reference}/status/`, { method: 'PATCH', headers: {'Content-Type':'application/json'}, body: JSON.stringify({status:'picked_up'}) }) }}>Mark picked up</button>
-            : null}
         </section>
       </main>
     </>
