@@ -1,8 +1,8 @@
 .topbar { height: 78px; padding: 0 5.5%; display:flex; align-items:center; justify-content:space-between; background:#fbfaf7; border-bottom:1px solid #eeeae1; position:sticky; top:0; z-index:20; }
 .brand { display:flex; align-items:center; gap:10px; color:#183d2d; text-decoration:none; font-family:Manrope,sans-serif; font-weight:800; letter-spacing:-.5px; }
 .brand b { color:#7c8b2c; }.brand-mark { width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--lime); }
-.topbar nav { display:flex; gap:34px; }.topbar nav a { color:#667067; text-decoration:none; font-weight:600; }.topbar nav a:hover { color:#183d2d; }
-.account-button { height:38px;border:0;border-radius:20px;background:#eef1e1;color:#173e2c;padding:0 13px;display:flex;align-items:center;text-decoration:none;font-size:13px;font-weight:800;margin-left:auto;margin-right:-28px; }
+.topbar nav { display:flex; gap:34px; margin-left:auto; margin-right:28px; }.topbar nav a { color:#667067; text-decoration:none; font-weight:600; }.topbar nav a:hover { color:#183d2d; }
+.account-button { height:38px;border:0;border-radius:20px;background:#eef1e1;color:#173e2c;padding:0 13px;display:flex;align-items:center;text-decoration:none;font-size:13px;font-weight:800;margin-right:10px; }
 .cart-button { height:44px;border:0;border-radius:24px;background:#183d2d;color:white;padding:0 16px;display:flex;align-items:center;gap:8px;font-weight:700;position:relative; }
 .cart-button b { width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--lime);color:#183d2d;font-size:12px;position:absolute;right:-5px;top:-6px; }
 .hero { min-height:520px; margin:18px 5.5%; border-radius:24px; background:#eef1d7; display:grid; grid-template-columns:46% 54%; overflow:hidden; }
