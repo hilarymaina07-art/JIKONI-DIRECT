@@ -96,9 +96,16 @@ function Storefront() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     })
-    if (!response.ok) throw new Error('Could not place your order')
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}))
+      throw new Error(error.detail || 'Could not place your order')
+    }
     const order = await response.json()
-    await fetch(`${API}/orders/${order.reference}/pay/`, { method: 'POST' })
+    const paymentResponse = await fetch(`${API}/orders/${order.reference}/pay/`, { method: 'POST' })
+    if (!paymentResponse.ok) {
+      const error = await paymentResponse.json().catch(() => ({}))
+      throw new Error(error.detail || 'Order was created, but payment could not be started.')
+    }
     if ('BroadcastChannel' in window) {
       const channel = new BroadcastChannel('jikoni-orders')
       channel.postMessage({ type: 'order-created', reference: order.reference })
@@ -160,7 +167,8 @@ function CartDrawer({ cart, subtotal, changeQty, close, checkout }) {
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
   const submit = async e => {
-    e.prevent.prevent()
+    e.preventDefault()
+    setError('')
     if (!details.customer_name || !details.phone || !details.location) {
       setError('Please complete your name, phone and delivery location.')
       return
